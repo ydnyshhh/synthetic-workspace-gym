@@ -8,6 +8,7 @@ __pycache__/
 .prime/
 .tmp-tests/
 generated/
+harbor_tasks/
 episodes/
 benchmarks/
 smoke-generated/

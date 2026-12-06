@@ -44,6 +44,31 @@ I think one of the bottlenecks in agent research is that environments are still 
 | Run one episode | `uv run swg run --environment generated/<env_id> --agent heuristic --output-dir episodes` |
 | Evaluate workspace | `uv run swg evaluate --environment generated/<env_id>` |
 | Benchmark baseline | `uv run swg benchmark --environments generated --agent heuristic --output-dir benchmarks` |
+| Export to Harbor | `uv run --locked --no-dev swg harbor export --output-dir harbor_tasks/smoke --difficulties 1 --seeds 42` |
+
+## Harbor integration
+
+Use Linux or WSL with Docker in Linux container mode. This smoke check generates one task per family, including Composite Workspace, and runs the reference solutions with Harbor's Oracle agent.
+
+```bash
+uv sync --locked --no-dev --python 3.12
+uv tool install --python 3.12 harbor==0.28.0
+uv run --locked --no-dev swg harbor export --output-dir harbor_tasks/smoke --difficulties 1 --seeds 42
+harbor run -p harbor_tasks/smoke -a oracle -e docker
+```
+
+For model evaluation, export to a separate directory with `--without-solution` and use a Harbor agent and model configured on your machine.
+
+```bash
+uv run --locked --no-dev swg harbor export --output-dir harbor_tasks/model --families script_repair --scenario csv_schema_drift --difficulties 1:5 --seeds 42,43 --without-solution
+harbor run -p harbor_tasks/model -a "$HARBOR_AGENT" -m "$HARBOR_MODEL" -e docker
+```
+
+Choose a fresh `--output-dir` for each export. Use `--families`, `--scenario`, `--difficulties` and `--seeds` to select generated tasks. With no scenario filter, the generator chooses one scenario per family, difficulty and seed. Specify a single family with an explicit scenario. Seed ranges exclude the final value.
+
+You can also supply an existing workspace, collection or Prime pack with `--existing-environments`, a local split manifest with `--split-manifest`, or a manifest installed with the package by name with `--frozen-manifest`. Keep the full task export together when transferring it for execution.
+
+Harbor can run the whole dataset or a single task directory. Each task exposes its visible files under `/workspace`. A network-disabled verifier grades the final workspace with the SWG evaluator and writes the numeric score to `reward.txt`. Oracle runs require the exported reference solution when one is available. Counterfactual conversation replay and forced actions still use the SWG counterfactual runner.
 
 ## Core Design
 

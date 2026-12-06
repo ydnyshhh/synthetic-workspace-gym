@@ -86,6 +86,21 @@ def build_parser() -> argparse.ArgumentParser:
     )
     benchmark.add_argument("--output-dir", type=Path, default=Path("benchmarks"))
 
+    harbor = subparsers.add_parser("harbor", help="Harbor framework integration commands")
+    harbor_subparsers = harbor.add_subparsers(dest="harbor_command", required=True)
+    harbor_export = harbor_subparsers.add_parser("export", help="Export a runnable Harbor dataset")
+    harbor_export.add_argument("--output-dir", type=Path, required=True, help="New dataset directory")
+    harbor_source = harbor_export.add_mutually_exclusive_group()
+    harbor_source.add_argument("--existing-environments", type=Path, help="Environment, collection, or Prime pack")
+    harbor_source.add_argument("--split-manifest", type=Path, help="Generate the assignments from a split manifest")
+    harbor_source.add_argument("--frozen-manifest", help="Generate the assignments from a packaged manifest")
+    harbor_export.add_argument("--families", help="Comma-separated task families")
+    harbor_export.add_argument("--scenario", help="Scenario ID; pair with one family when generating a new sample")
+    harbor_export.add_argument("--difficulties", help="Difficulty list or inclusive range; new samples default to 1:5")
+    harbor_export.add_argument("--seeds", help="Seed list or half-open range; new samples default to seed 1")
+    harbor_export.add_argument("--split", help="Filter existing environments or a split/frozen manifest")
+    harbor_export.add_argument("--without-solution", action="store_true", help="Omit Oracle solutions")
+
     prime = subparsers.add_parser("prime", help="Prime/verifiers integration commands")
     prime_subparsers = prime.add_subparsers(dest="prime_command", required=True)
 
@@ -317,6 +332,72 @@ def parse_difficulty_spec(value: str) -> list[int]:
         if not 1 <= difficulty <= 5:
             raise ValueError("difficulty values must be between 1 and 5")
     return difficulties
+
+
+def command_harbor_export(args: argparse.Namespace) -> int:
+    from synthetic_workspace_gym.harbor.export import (
+        existing_environments,
+        export_dataset,
+        generate_environments,
+    )
+    from synthetic_workspace_gym.hub import _resolve_frozen_manifest
+    from synthetic_workspace_gym.prime.dataset import SyntheticWorkspacePrimeDataset
+    from synthetic_workspace_gym.splits.schemas import normalize_split_name
+
+    try:
+        available_families = list_generators()
+        families = parse_comma_separated(args.families) if args.families is not None else available_families
+        if not families or set(families) - set(available_families):
+            raise ValueError(f"Choose families from {', '.join(available_families)}")
+        difficulties = parse_difficulty_spec(args.difficulties if args.difficulties is not None else "1:5")
+        seeds = parse_int_list_or_range(args.seeds) if args.seeds is not None else None
+        split = normalize_split_name(args.split)
+        manifest_path = _resolve_frozen_manifest(args.frozen_manifest, args.split_manifest)
+
+        def matches(family, difficulty, seed, scenario, task_split) -> bool:
+            return (
+                family in families
+                and difficulty in difficulties
+                and (seeds is None or seed in seeds)
+                and (args.scenario is None or scenario == args.scenario)
+                and (split is None or task_split == split)
+            )
+
+        if args.existing_environments is not None:
+            environments = (
+                env
+                for env in existing_environments(args.existing_environments)
+                if matches(
+                    env.manifest.family.value,
+                    env.manifest.difficulty,
+                    env.manifest.seed,
+                    env.manifest.metadata.get("scenario_id") or env.manifest.metadata.get("scenario"),
+                    env.manifest.metadata.get("split"),
+                )
+            )
+        else:
+            if manifest_path is None and args.scenario is not None and len(families) != 1:
+                raise ValueError("A new sample with --scenario requires exactly one family in --families")
+            if manifest_path is None and split is not None:
+                raise ValueError("--split requires an existing environment collection or manifest")
+            dataset = SyntheticWorkspacePrimeDataset(
+                families=families,
+                difficulties=difficulties,
+                seeds=[1] if seeds is None else seeds,
+                scenarios={families[0]: [args.scenario]} if args.scenario and manifest_path is None else None,
+                split_manifest_path=manifest_path,
+            )
+            rows = (
+                row
+                for row in dataset
+                if matches(row["family"], row["difficulty"], row["seed"], row["scenario"], row["split"])
+            )
+            environments = generate_environments(rows)
+        count = export_dataset(args.output_dir, environments, include_solution=not args.without_solution)
+    except (OSError, ValueError) as exc:
+        raise SystemExit(f"Harbor export failed: {exc}") from exc
+    print(json.dumps({"task_count": count, "dataset_path": str(args.output_dir.resolve())}, indent=2))
+    return 0
 
 
 def command_prime_export(args: argparse.Namespace) -> int:
@@ -690,6 +771,8 @@ def main() -> int:
         return command_evaluate(args)
     if args.command == "benchmark":
         return command_benchmark(args)
+    if args.command == "harbor":
+        return command_harbor_export(args)
     if args.command == "prime":
         if args.prime_command == "export":
             return command_prime_export(args)
