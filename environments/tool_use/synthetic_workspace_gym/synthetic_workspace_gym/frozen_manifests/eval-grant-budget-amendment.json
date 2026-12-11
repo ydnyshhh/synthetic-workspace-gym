@@ -1,0 +1,19 @@
+{
+  "assignments": [
+    {
+      "difficulty": 4,
+      "env_id": null,
+      "family": "retrieval_workspace",
+      "metadata": {
+        "contributing_families": ["retrieval_workspace"],
+        "experiment": "eval-grant-budget-amendment"
+      },
+      "scenario": "grant_budget_amendment",
+      "seed": 201,
+      "split": "heldout",
+      "task_id": "swg.heldout.retrieval_workspace.grant_budget_amendment.d4.s201"
+    }
+  ],
+  "name": "eval-grant-budget-amendment",
+  "version": "v1"
+}

@@ -47,6 +47,8 @@ The purpose-specific manifests are `sft-easy-v1` (D1-D3 atomic teacher traces), 
 
 For directly comparable model evaluation across difficulty bands, use `eval-d1-d2-panel-24`, `eval-d3-d4-panel-24`, and `eval-d5-heldout-panel-24`. Each immutable panel contains 24 scenario-held-out atomic tasks balanced equally across the four families and is intended for five rollouts per task.
 
+For a standalone document-grounding task, select `--env.taskset.manifest eval-grant-budget-amendment -n 1`. The task reconciles a grant budget using approved amendments and does not change any existing panel.
+
 ## Configuration
 
 | Field | Default | Purpose |
