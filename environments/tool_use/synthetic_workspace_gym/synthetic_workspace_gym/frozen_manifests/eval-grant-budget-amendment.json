@@ -1,0 +1,32 @@
+{
+  "assignments": [
+    {
+      "difficulty": 4,
+      "env_id": null,
+      "family": "retrieval_workspace",
+      "metadata": {
+        "assignment_fingerprint": "1ba8323e0a239a5e20d8ac6f9d77a38d0b647100a1c3201dfb99e5b671c0f629",
+        "contributing_families": [
+          "retrieval_workspace"
+        ],
+        "experiment": "eval-grant-budget-amendment"
+      },
+      "scenario": "grant_budget_amendment",
+      "seed": 201,
+      "split": "heldout",
+      "task_id": "swg.heldout.retrieval_workspace.grant_budget_amendment.d4.s201"
+    }
+  ],
+  "created_at": "2026-12-12T01:21:46+05:30",
+  "metadata": {
+    "assignment_count": 1,
+    "environment_version": "0.2.0.dev1",
+    "frozen": true,
+    "manifest_fingerprint": "7e83ddeb72294efd8c018123e71fb587f80ce26ca2aa2c43cc9d1074d2c85c56",
+    "panel": "grant_budget_amendment",
+    "scenario_partition": "heldout"
+  },
+  "name": "eval-grant-budget-amendment",
+  "split_specs": {},
+  "version": "v1"
+}
