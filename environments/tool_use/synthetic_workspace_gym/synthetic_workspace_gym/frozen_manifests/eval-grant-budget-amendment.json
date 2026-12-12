@@ -23,8 +23,7 @@
     "environment_version": "0.2.0.dev1",
     "frozen": true,
     "manifest_fingerprint": "7e83ddeb72294efd8c018123e71fb587f80ce26ca2aa2c43cc9d1074d2c85c56",
-    "panel": "scenario_heldout",
-    "rollouts_per_task": 1,
+    "panel": "grant_budget_amendment",
     "scenario_partition": "heldout"
   },
   "name": "eval-grant-budget-amendment",
