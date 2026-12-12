@@ -971,7 +971,7 @@ def grant_budget_scenario_payload(
         "expected_output": expected,
         "reference_solution_files": {target_path: render_json(expected)},
         "evaluator_config": {"mode": "exact_json", "output_path": target_path},
-        "hints": ["A transfer does not change the total award; a supplement does."],
+        "hints": ["Cross-check each amendment record against the register before updating the budget."],
         "output_contract": [
             f"Write `{target_path}` with exactly `approved_amendment_ids`, `budget_cents`, and `total_cents`.",
             "`approved_amendment_ids` lists the applied IDs in effective order.",
