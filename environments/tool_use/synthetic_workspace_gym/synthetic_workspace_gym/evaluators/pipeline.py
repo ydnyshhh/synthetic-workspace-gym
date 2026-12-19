@@ -260,6 +260,8 @@ class PipelineEvaluator(BaseEvaluator):
             )
             capability_scores.update(artifact_scores)
             score = self.weighted_capability_score(capability_scores)
+        elif not deterministic_rerun:
+            score = min(score, 1.0 - self.CAPABILITY_WEIGHTS["determinism"])
         if artifact_failures:
             score = min(score, float(config.get("required_artifact_failure_cap", 0.30)))
         if success:
