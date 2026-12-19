@@ -10,7 +10,11 @@ from synthetic_workspace_gym.generators.registry import get_generator
 from synthetic_workspace_gym.generators.d5_profiles import d5_profile_metadata_for_family
 from synthetic_workspace_gym.splits.manifest import read_split_manifest
 from synthetic_workspace_gym.splits.policy import default_split_policy
-from synthetic_workspace_gym.splits.schemas import VALID_SPLITS, normalize_split_name
+from synthetic_workspace_gym.splits.schemas import (
+    VALID_SPLITS,
+    normalize_assignment_split_name,
+    normalize_split_name,
+)
 
 
 class SyntheticWorkspacePrimeDataset:
@@ -210,8 +214,8 @@ def _filter_split_rows(
     include_splits: Sequence[str] | None,
     exclude_splits: Sequence[str] | None,
 ) -> list[dict[str, object]]:
-    include = {normalize_split_name(item) for item in include_splits or []}
-    exclude = {normalize_split_name(item) for item in exclude_splits or []}
+    include = {normalize_assignment_split_name(item) for item in include_splits or []}
+    exclude = {normalize_assignment_split_name(item) for item in exclude_splits or []}
     normalized_split = (
         normalize_split_name(split)
         if split
@@ -221,7 +225,7 @@ def _filter_split_rows(
     filtered: list[dict[str, object]] = []
     for row in rows:
         row_split = (
-            normalize_split_name(str(row.get("split")))
+            normalize_assignment_split_name(str(row.get("split")))
             if row.get("split") is not None
             else None
         )
