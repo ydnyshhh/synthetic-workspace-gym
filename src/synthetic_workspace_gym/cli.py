@@ -342,7 +342,7 @@ def command_harbor_export(args: argparse.Namespace) -> int:
     )
     from synthetic_workspace_gym.hub import _resolve_frozen_manifest
     from synthetic_workspace_gym.prime.dataset import SyntheticWorkspacePrimeDataset
-    from synthetic_workspace_gym.splits.schemas import normalize_split_name
+    from synthetic_workspace_gym.splits.schemas import normalize_assignment_split_name
 
     try:
         available_families = list_generators()
@@ -351,7 +351,7 @@ def command_harbor_export(args: argparse.Namespace) -> int:
             raise ValueError(f"Choose families from {', '.join(available_families)}")
         difficulties = parse_difficulty_spec(args.difficulties if args.difficulties is not None else "1:5")
         seeds = parse_int_list_or_range(args.seeds) if args.seeds is not None else None
-        split = normalize_split_name(args.split)
+        split = normalize_assignment_split_name(args.split)
         manifest_path = _resolve_frozen_manifest(args.frozen_manifest, args.split_manifest)
 
         def matches(family, difficulty, seed, scenario, task_split) -> bool:

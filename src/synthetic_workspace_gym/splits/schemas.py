@@ -1,12 +1,15 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any, Literal
+from typing import Any, Literal, cast, get_args
 
 from synthetic_workspace_gym.schemas import utc_timestamp
 
 SplitName = Literal["train", "validation", "test", "heldout"]
+PurposeSplitName = Literal["sft_train", "sft_validation", "rl_train", "rl_eval"]
+AssignmentSplitName = SplitName | PurposeSplitName
 VALID_SPLITS: set[str] = {"train", "validation", "test", "heldout"}
+PURPOSE_SPLITS: frozenset[str] = frozenset(get_args(PurposeSplitName))
 SPLIT_ALIASES = {
     "val": "validation",
     "valid": "validation",
@@ -60,7 +63,7 @@ class SplitSpec:
 
 @dataclass(slots=True)
 class SplitAssignment:
-    split: SplitName
+    split: AssignmentSplitName
     family: str
     scenario: str | None
     difficulty: int
@@ -70,9 +73,10 @@ class SplitAssignment:
     metadata: dict[str, Any] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
-        self.split = normalize_split_name(self.split)  # type: ignore[assignment]
-        if self.split is None:
+        split = normalize_assignment_split_name(self.split)
+        if split is None:
             raise ValueError("Invalid split name")
+        self.split = split
         self.family = str(self.family)
         self.scenario = str(self.scenario) if self.scenario is not None else None
         self.difficulty = int(self.difficulty)
@@ -150,3 +154,11 @@ def normalize_split_name(value: str | None) -> SplitName | None:
     if normalized not in VALID_SPLITS:
         raise ValueError(f"Invalid split name: {value}")
     return normalized  # type: ignore[return-value]
+
+
+def normalize_assignment_split_name(value: str | None) -> AssignmentSplitName | None:
+    if value is not None:
+        normalized = str(value).strip().lower()
+        if normalized in PURPOSE_SPLITS:
+            return cast(PurposeSplitName, normalized)
+    return normalize_split_name(value)
