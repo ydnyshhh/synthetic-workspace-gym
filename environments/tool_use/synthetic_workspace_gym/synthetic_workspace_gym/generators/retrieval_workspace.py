@@ -21,6 +21,7 @@ from synthetic_workspace_gym.generators.retrieval_profile_scenarios import (
 )
 from synthetic_workspace_gym.generators.retrieval_workspace_scenarios import (
     build_client_adapter_sync_scenario,
+    build_grant_budget_amendment_scenario,
     build_incident_report_bundle_scenario,
     build_migration_plan_bundle_scenario,
     build_service_config_reconciliation_scenario,
@@ -191,6 +192,13 @@ class RetrievalWorkspaceGenerator(BaseGenerator):
         )
 
     def scenario_pool(self, spec: EnvironmentSpec) -> list[dict[str, object]]:
+        if spec.scenario_id == "grant_budget_amendment":
+            return [
+                build_grant_budget_amendment_scenario(
+                    random.Random(f"{spec.seed}:grant_budget_amendment"),
+                    spec,
+                )
+            ]
         if spec.difficulty == 5:
             profiled_ids = set(RETRIEVAL_PROFILE_SCENARIOS.values())
             if spec.scenario_id is None or spec.scenario_id in profiled_ids:

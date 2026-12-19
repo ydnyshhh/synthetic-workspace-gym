@@ -904,6 +904,95 @@ def build_service_config_reconciliation_scenario(
     }
 
 
+def build_grant_budget_amendment_scenario(
+    rng: random.Random, spec: EnvironmentSpec
+) -> dict[str, object]:
+    budget = {
+        "equipment": rng.randrange(660_000, 900_001, 10_000),
+        "outreach": rng.randrange(420_000, 600_001, 10_000),
+        "staff": rng.randrange(2_900_000, 3_900_001, 10_000),
+    }
+    transfer = rng.randrange(80_000, 160_001, 5_000)
+    supplement = rng.randrange(60_000, 130_001, 5_000)
+    expected_budget = {
+        "equipment": budget["equipment"] + transfer,
+        "outreach": budget["outreach"] + supplement,
+        "staff": budget["staff"] - transfer,
+    }
+    expected = {
+        "approved_amendment_ids": ["GA-02", "GA-07"],
+        "budget_cents": expected_budget,
+        "total_cents": sum(expected_budget.values()),
+    }
+    return grant_budget_scenario_payload(spec.difficulty, budget, transfer, supplement, expected)
+
+
+def grant_budget_scenario_payload(
+    difficulty: int,
+    budget: dict[str, int],
+    transfer: int,
+    supplement: int,
+    expected: dict[str, object],
+) -> dict[str, object]:
+    target_path = "reports/approved_budget.json"
+    visible_files = {
+        "docs/original_award.json": render_json({"budget_cents": budget, "currency": "USD"}),
+        "docs/amendment_register.md": (
+            "# Finance amendment register\n\n"
+            "This register is authoritative for approval and effective order. "
+            "Apply only approved records, in effective order, once each.\n\n"
+            "| Amendment | Status | Effective order | Record |\n"
+            "| --- | --- | --- | --- |\n"
+            "| GA-11 | Pending | — | `notes/ga-11.json` |\n"
+            "| GA-07 | Approved | 2 | `docs/ga-07.json` |\n"
+            "| GA-02 | Approved | 1 | `docs/ga-02.json` |\n"
+        ),
+        "docs/ga-02.json": render_json(
+            {"id": "GA-02", "kind": "transfer", "from": "staff", "to": "equipment", "amount_cents": transfer}
+        ),
+        "docs/ga-07.json": render_json(
+            {"id": "GA-07", "kind": "supplement", "to": "outreach", "amount_cents": supplement}
+        ),
+        "notes/ga-11.json": render_json(
+            {"id": "GA-11", "kind": "supplement", "to": "outreach", "amount_cents": supplement + 70_000}
+        ),
+    }
+    return {
+        "scenario_id": "grant_budget_amendment",
+        "title": "Reconcile a grant's approved budget",
+        "description": (
+            "Finance needs the current approved budget before posting allocations. "
+            "Reconcile the original award with the amendments in the register."
+        ),
+        "target_path": target_path,
+        "task_type": "budget_reconciliation",
+        "output_style": "json_report",
+        "files": visible_files,
+        "expected_output": expected,
+        "reference_solution_files": {target_path: render_json(expected)},
+        "evaluator_config": {"mode": "exact_json", "output_path": target_path},
+        "hints": ["Cross-check each amendment record against the register before updating the budget."],
+        "output_contract": [
+            f"Write `{target_path}` with exactly `approved_amendment_ids`, `budget_cents`, and `total_cents`.",
+            "`approved_amendment_ids` lists the applied IDs in effective order.",
+            "`budget_cents` maps the three original category names to final integer USD cents.",
+            "`total_cents` is the sum of the final category budgets in integer USD cents.",
+        ],
+        "structure": base_profile(
+            files=visible_files,
+            difficulty=difficulty,
+            task_type="budget_reconciliation",
+            output_style="json_report",
+            repair_surface="report_reconciliation",
+            failure_mode="grounding_and_semantic",
+            smoke_test_quality="none",
+            distractor_count=1,
+            staleness_pattern="pending_amendment",
+        ),
+        "document_roots": document_roots(visible_files),
+    }
+
+
 def build_migration_plan_bundle_scenario(
     rng: random.Random, spec: EnvironmentSpec
 ) -> dict[str, object]:

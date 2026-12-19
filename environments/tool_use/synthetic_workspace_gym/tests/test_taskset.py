@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import subprocess
 import sys
 from pathlib import Path
@@ -147,6 +148,7 @@ def test_filters_select_requested_family_and_difficulty() -> None:
         ("train-all-family-seed-42", "script_repair"),
         ("train-all-family-seed-42", "pipeline"),
         ("train-all-family-seed-42", "retrieval_workspace"),
+        ("eval-grant-budget-amendment", "retrieval_workspace"),
         ("eval-composite-heldout-24", "composite_workspace"),
     ],
 )
@@ -176,6 +178,58 @@ def test_each_family_gold_solution_scores_one(
     assert trace.metrics["success"] == 1.0
     assert trace.metrics["changed_file_count"] >= 1.0
     assert trace.info["synthetic_workspace_gym"]["success"] is True
+
+
+@pytest.mark.parametrize(
+    ("submission", "should_pass"),
+    [("approved_only", True), ("includes_pending", False), ("missing_report", False)],
+)
+def test_grant_budget_amendment_scores_document_derived_report(
+    tmp_path: Path, submission: str, should_pass: bool
+) -> None:
+    config = SyntheticWorkspaceTasksetConfig(
+        id="synthetic-workspace-gym",
+        manifest="eval-grant-budget-amendment",
+        validate_generation=True,
+    )
+    (task,) = SyntheticWorkspaceTaskset(config)
+    runtime = LocalTestRuntime(tmp_path)
+    trace = Trace(
+        task=TraceTask(type=type(task).__name__, data=task.data),
+        agent=AgentInfo(config=AgentConfig()),
+        state=SyntheticWorkspaceState(),
+    )
+
+    async def score_report() -> None:
+        await task.setup(trace, runtime)
+        if submission != "missing_report":
+            award = json.loads(await runtime.read("/workspace/docs/original_award.json"))
+            budget = award["budget_cents"]
+            transfer = json.loads(await runtime.read("/workspace/docs/ga-02.json"))
+            budget[transfer["from"]] -= transfer["amount_cents"]
+            budget[transfer["to"]] += transfer["amount_cents"]
+            supplement = json.loads(await runtime.read("/workspace/docs/ga-07.json"))
+            budget[supplement["to"]] += supplement["amount_cents"]
+            if submission == "includes_pending":
+                pending = json.loads(await runtime.read("/workspace/notes/ga-11.json"))
+                budget[pending["to"]] += pending["amount_cents"]
+            report = {
+                "total_cents": sum(budget.values()),
+                "budget_cents": budget,
+                "approved_amendment_ids": [transfer["id"], supplement["id"]],
+            }
+            await runtime.write("/workspace/reports/approved_budget.json", json.dumps(report).encode())
+        await task.finalize(trace, runtime)
+        await task.score(trace)
+
+    asyncio.run(score_report())
+
+    assert (trace.reward == 1.0) is should_pass, trace.state.evaluator_result
+    assert bool(trace.metrics["success"]) is should_pass, trace.state.evaluator_result
+    if submission == "missing_report":
+        assert trace.reward == 0.0
+    elif submission == "includes_pending":
+        assert 0.0 < trace.reward < 1.0
 
 
 def test_runtime_paths_cannot_escape_workspace() -> None:
