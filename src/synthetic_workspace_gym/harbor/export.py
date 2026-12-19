@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import shutil
 from collections.abc import Iterable, Iterator
@@ -74,8 +75,13 @@ def existing_environments(root: Path) -> Iterator[LoadedEnvironment]:
         return
     if (root / "environments").is_dir():
         root = root / "environments"  # Prime export root
-    for manifest in sorted(root.rglob("manifest.json")):
-        yield load_environment(manifest.parent)
+    for directory, subdirectories, _ in os.walk(root):
+        environment_root = Path(directory)
+        if (environment_root / "manifest.json").is_file():
+            subdirectories.clear()
+            yield load_environment(environment_root)
+        else:
+            subdirectories.sort(key=Path)
 
 
 def export_dataset(
