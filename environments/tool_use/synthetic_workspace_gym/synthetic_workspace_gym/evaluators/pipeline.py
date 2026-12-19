@@ -44,11 +44,18 @@ class PipelineEvaluator(BaseEvaluator):
             if isinstance(actual, dict)
             else []
         )
-        actual_rows = [row for row in raw_rows if isinstance(row, dict)]
+        actual_rows = (
+            [row for row in raw_rows if isinstance(row, dict)]
+            if isinstance(raw_rows, list)
+            else []
+        )
+        counts = [row.get("job_count", row.get("jobs", 0)) for row in actual_rows]
+        counts_valid = all(type(count) is int for count in counts)
         expected_key_set = {"team", "job_count", "total_hours"}
         row_schema = float(
             bool(actual_rows)
             and len(actual_rows) == len(raw_rows)
+            and counts_valid
             and all(set(row) == expected_key_set for row in actual_rows)
         )
         legacy_schema = bool(actual_rows) and all(
@@ -58,7 +65,6 @@ class PipelineEvaluator(BaseEvaluator):
         canonical_rows = [
             {
                 "team": row.get("team"),
-                "job_count": row.get("job_count", row.get("jobs")),
                 "total_hours": row.get("total_hours", row.get("hours")),
             }
             for row in actual_rows
@@ -75,9 +81,8 @@ class PipelineEvaluator(BaseEvaluator):
             for row in expected_rows
             if isinstance(row, dict)
         )
-        actual_count = sum(int(row.get("job_count") or 0) for row in canonical_rows)
         filtering = semantic_factor * float(
-            actual_count == expected_count and expected_count > 0
+            counts_valid and expected_count > 0 and sum(counts) == expected_count
         )
         expected_hours = {
             str(row.get("team")): row.get("total_hours")

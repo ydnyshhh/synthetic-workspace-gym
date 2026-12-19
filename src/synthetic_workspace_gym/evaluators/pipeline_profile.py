@@ -146,15 +146,22 @@ class ProfiledPipelineEvaluator(BaseEvaluator):
         actual_rows = actual if isinstance(actual, list) else []
         shape = float(isinstance(actual, list))
         keys = {"team", "job_count", "total_hours"}
+        counts_valid = all(
+            isinstance(row, dict) and type(row.get("job_count")) is int
+            for row in actual_rows
+        )
         schema = float(
             bool(actual_rows)
-            and all(isinstance(row, dict) and set(row) == keys for row in actual_rows)
+            and counts_valid
+            and all(set(row) == keys for row in actual_rows)
         )
         expected_by_team = {
             str(row["team"]): row for row in expected_rows if isinstance(row, dict)
         }
         actual_by_team = {
-            str(row["team"]): row for row in actual_rows if isinstance(row, dict)
+            str(row["team"]): row
+            for row in actual_rows
+            if isinstance(row, dict) and "team" in row
         }
         expected_teams = set(expected_by_team)
         actual_teams = set(actual_by_team)
@@ -163,14 +170,12 @@ class ProfiledPipelineEvaluator(BaseEvaluator):
             len(expected_teams & actual_teams) / len(team_union) if team_union else 1.0
         )
         expected_count = sum(int(row["job_count"]) for row in expected_by_team.values())
-        actual_count = sum(
-            int(row.get("job_count", 0))
-            for row in actual_by_team.values()
-            if isinstance(row, dict)
-        )
-        count_score = 1.0 - min(
-            1.0, abs(expected_count - actual_count) / max(1, expected_count)
-        )
+        count_score = 0.0
+        if counts_valid:
+            actual_count = sum(row["job_count"] for row in actual_by_team.values())
+            count_score = 1.0 - min(
+                1.0, abs(expected_count - actual_count) / max(1, expected_count)
+            )
         aggregation = sum(
             actual_by_team.get(team, {}).get("total_hours") == row.get("total_hours")
             for team, row in expected_by_team.items()
